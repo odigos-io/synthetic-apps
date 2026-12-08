@@ -1,0 +1,44 @@
+# One loop per endpoint, so a slow search does not hold back the others.
+# Rates are requests per second: 1 quote, 4 orders, 3 searches. A round measures
+# about 30 seconds and needs 5 requests of a transaction to count it, so the
+# orders rate keeps the failing ones well above that.
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: shop-loadgen
+  labels:
+    app: shop-loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop-loadgen
+  template:
+    metadata:
+      labels:
+        app: shop-loadgen
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: curl
+          image: curlimages/curl:8.4.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BASE_URL
+              value: http://shop:8080
+          command: ["sh", "-c"]
+          args:
+            - |
+              until curl -sf "${BASE_URL}/health" >/dev/null; do sleep 2; done
+              loop() {
+                i=0
+                while true; do
+                  curl -s -o /dev/null -X "$1" "${BASE_URL}$2$$((i % 50))" || true
+                  i=$$((i + 1))
+                  sleep "$3"
+                done
+              }
+              loop GET "/checkout/quote?cart=" 1 &
+              loop POST "/orders?cart=" 0.22 &
+              loop GET "/search?q=kettle" 0.33 &
+              wait

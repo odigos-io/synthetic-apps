@@ -1,0 +1,9 @@
+apiVersion: odigos.io/v1alpha1
+kind: Source
+metadata:
+  name: instrument-shop
+spec:
+  workload:
+    kind: Deployment
+    name: shop
+    namespace: blocks-demo
